@@ -1,67 +1,20 @@
 name: clean
-
 permissions:
   contents: write
   pull-requests: read
   actions: write
-
 defaults:
   run:
     shell: bash
-
-on:
-  workflow_dispatch: { }
-  schedule:
-    - cron: "0 0 * * *" # every day at 00:00 UTC
-
 jobs:
   clean:
     timeout-minutes: 5
     runs-on: ubuntu-22.04
     continue-on-error: true
     steps:
-      - name: Remove Cache
-        uses: actions/github-script@v7
-        with:
-          # clean up caches,
-          # ref to https://docs.github.com/en/actions/using-workflows/caching-dependencies-to-speed-up-workflows#force-deleting-cache-entries,
-          # and https://docs.github.com/en/actions/using-workflows/caching-dependencies-to-speed-up-workflows#restrictions-for-accessing-a-cache.
-          script: |
-            const owner = context.repo.owner
-            const repo = context.repo.repo
-            var deleteCaches = new Array()
-            
-            // get candidate items.
-            const { data: cs } = await github.rest.actions.getActionsCacheList({
-              owner: owner,
-              repo: repo,
-            });
-            for (const c of cs.actions_caches) {
-              // clean closed pull request caches.
-              if (c.ref.match(/^refs\/pull\/.*$/)) {
-                var prNum = c.ref.replace(/[^\d]/g, "")
-                const { data: pr } = await github.rest.pulls.get({
-                  owner: owner,
-                  repo: repo,
-                  pull_number: prNum,
-                })
-                if (pr.state === 'closed') {
-                  deleteCaches.push(c)
-                }
-                continue
-              }
-              if ('${{ github.event_name }}' != 'schedule') {
-                // clean branch caches.
-                deleteCaches.push(c)
-              }
-            }
-            
-            // delete 
-            for (const c of deleteCaches) {
-              await github.rest.actions.deleteActionsCacheById({
-                owner: owner,
-                repo: repo,
-                cache_id: c.id,
-              })
-              console.log(`cleaned cache "${c.key}"`)
-            }
+    - name: Remove Cache
+      uses: actions/github-script@v7
+      with:
+        script: "const owner = context.repo.owner\nconst repo = context.repo.repo\nvar deleteCaches = new Array()\n\n// get candidate items.\nconst { data: cs } = await github.rest.actions.getActionsCacheList({\n  owner: owner,\n  repo: repo,\n});\nfor (const c of cs.actions_caches) {\n  // clean closed pull request caches.\n  if (c.ref.match(/^refs\\/pull\\/.*$/)) {\n    var prNum = c.ref.replace(/[^\\d]/g, \"\")\n    const { data: pr } = await github.rest.pulls.get({\n      owner: owner,\n      repo: repo,\n      pull_number: prNum,\n    })\n    if (pr.state === 'closed') {\n      deleteCaches.push(c)\n    }\n    continue\n  }\n  if ('${{ github.event_name }}' != 'schedule') {\n    // clean branch caches.\n    deleteCaches.push(c)\n  }\n}\n\n// delete \nfor (const c of deleteCaches) {\n  await github.rest.actions.deleteActionsCacheById({\n    owner: owner,\n    repo: repo,\n    cache_id: c.id,\n  })\n  console.log(`cleaned cache \"${c.key}\"`)\n}\n"
+'on':
+  workflow_dispatch: null
